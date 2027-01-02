@@ -8972,7 +8972,37 @@
       }
 
       /* ---------- início: sessão, confirmação de e-mail, dados ---------- */
+      /* contador de visitas: 1 por aparelho por dia, total na Home */
+      function contarVisitas() {
+        fetch(SB_URL + "/rest/v1/visitas?select=id&limit=1", {
+          headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, Prefer: "count=exact" }
+        }).then(function (r) {
+          if (!r.ok) return;
+          var cr = r.headers.get("content-range") || "";
+          var total = cr.split("/")[1];
+          if (!total || total === "*") return;
+          document.querySelectorAll("[data-visitas-total]").forEach(function (el) {
+            el.textContent = "· \u{1F441} " + total + " visitas";
+          });
+        }).catch(function () {});
+      }
+      function registrarVisita() {
+        var hoje = new Date().toISOString().slice(0, 10);
+        var ja = null;
+        try { ja = localStorage.getItem("reino-do-ainz:visita-dia:v1"); } catch (e) {}
+        if (ja === hoje) { contarVisitas(); return; }
+        fetch(SB_URL + "/rest/v1/visitas", {
+          method: "POST",
+          headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY,
+            "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({ criado_em: new Date().toISOString() })
+        }).then(function (r) {
+          if (r.ok) { try { localStorage.setItem("reino-do-ainz:visita-dia:v1", hoje); } catch (e) {} }
+          contarVisitas();
+        }).catch(function () { contarVisitas(); });
+      }
       (function initSupabase() {
+        registrarVisita();
         var hash = window.location.hash || "";
         var hashType = null;
         if (hash.indexOf("access_token=") !== -1) {
@@ -10285,7 +10315,7 @@
          (subir a cada atualização publicada); a do aplicativo
          vem do user-agent do APK (ReinoDoAinzApp/x.y) e só
          aparece pra quem está dentro do app */
-      var SITE_VERSION = "2.0";
+      var SITE_VERSION = "2.1";
       /* versão atual do APK oferecido no botão Baixar aplicativo:
          subir junto com o cache-bust (?v=) do link abaixo */
       var APK_VERSION = "1.6";
@@ -10296,7 +10326,8 @@
       function homeVersionHTML() {
         var app = appVersion();
         return '<p class="home-version">Site v' + SITE_VERSION +
-          (app ? " · App v" + app : "") + "</p>";
+          (app ? " · App v" + app : "") +
+          ' <span data-visitas-total></span></p>';
       }
       function isStandaloneApp() {
         /* dentro do aplicativo já instalado (APK ou tela de início)
